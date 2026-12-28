@@ -75,7 +75,7 @@ export default function App() {
   });
 
   const totalSpend = calculateTotal(filteredExpenses);
-  const remainingBudget = calculateRemaining(budget, filteredExpenses);
+  const remainingBudget = calculateRemaining(budget, expenses);
   const itemCount = calculateItemCount(filteredExpenses);
 
   function handleAddExpense(e) {
@@ -93,7 +93,7 @@ export default function App() {
         id: String(Date.now()),
         title: trimmedTitle,
         amount: parsedAmount,
-        quantity: 1,
+        quantity: parsedQty,
         category,
       },
       ...prev,
@@ -259,7 +259,7 @@ export default function App() {
                   <td>{item.category}</td>
                   <td>${Number(item.amount).toFixed(2)}</td>
                   <td>{item.quantity}</td>
-                  <td>${Number(item.amount).toFixed(2)}</td>
+                  <td>${((Number(item.amount) || 0) * (Number(item.quantity ?? 1) || 0)).toFixed(2)}</td>
                   <td>
                     <button
                       type="button"
