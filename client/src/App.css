@@ -85,14 +85,14 @@ body {
   margin-bottom: 0.35rem;
 }
 
+.over-budget {
+  color: #c92a2a;
+}
+
 .card-value {
   font-size: 1.4rem;
   font-weight: 700;
   color: #1a1d21;
-}
-
-.card-value.over-budget {
-  color: #c92a2a;
 }
 
 .panel {
