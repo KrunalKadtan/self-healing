@@ -8,6 +8,9 @@ import {
   calculateItemCount,
   filterExpenses,
 } from './utils/budget.js';
+import { capturePageScreenshot } from './utils/screenshot.js';
+import BugReportModal from './components/BugReportModal.jsx';
+import ReportStatusBar from './components/ReportStatusBar.jsx';
 import './App.css';
 
 const STORAGE_KEY = 'self-healing-budget-state';
@@ -41,6 +44,10 @@ export default function App() {
 
   const [filterCategory, setFilterCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const [capturing, setCapturing] = useState(false);
+  const [screenshotUrl, setScreenshotUrl] = useState(null);
+  const [reportRefreshToken, setReportRefreshToken] = useState(0);
 
   useEffect(() => {
     try {
@@ -101,6 +108,21 @@ export default function App() {
     setExpenses((prev) => prev.filter((item) => item.id !== id));
   }
 
+  async function handleOpenBugReport() {
+    setCapturing(true);
+    try {
+      const pngDataUrl = await capturePageScreenshot();
+      setScreenshotUrl(pngDataUrl);
+    } finally {
+      setCapturing(false);
+    }
+  }
+
+  function handleReportSubmitted() {
+    setScreenshotUrl(null);
+    setReportRefreshToken((n) => n + 1);
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -123,8 +145,18 @@ export default function App() {
           >
             Reset Sample Data
           </button>
+          <button
+            type="button"
+            className="btn btn-report"
+            onClick={handleOpenBugReport}
+            disabled={capturing}
+          >
+            {capturing ? 'Capturing...' : 'Report a bug'}
+          </button>
         </div>
       </header>
+
+      <ReportStatusBar refreshToken={reportRefreshToken} />
 
       <section className="summary-grid" aria-label="Budget summary">
         <div className="card">
@@ -243,6 +275,14 @@ export default function App() {
           </table>
         )}
       </section>
+
+      {screenshotUrl && (
+        <BugReportModal
+          screenshotUrl={screenshotUrl}
+          onClose={() => setScreenshotUrl(null)}
+          onSubmitted={handleReportSubmitted}
+        />
+      )}
     </div>
   );
 }
