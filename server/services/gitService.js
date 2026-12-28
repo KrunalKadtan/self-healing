@@ -9,7 +9,7 @@ async function runGit(args) {
     cwd: REPO_ROOT,
     maxBuffer: 5 * 1024 * 1024,
   });
-  return { stdout: stdout.trim(), stderr: stderr.trim() };
+  return { stdout: stdout.replace(/[\r\n]+$/, ''), stderr: stderr.trim() };
 }
 
 export async function getChangedFiles() {
@@ -56,7 +56,7 @@ export async function commitFix(reportId, summary) {
   await runGit(['add', 'client/src']);
   await runGit(['commit', '-m', `fix(${reportId}): ${safeSummary}`]);
   const { stdout: hash } = await runGit(['rev-parse', 'HEAD']);
-  return hash;
+  return hash.trim();
 }
 
 export async function revertCommit(commitHash) {
@@ -66,10 +66,10 @@ export async function revertCommit(commitHash) {
     '--pretty=%s',
     commitHash,
   ]);
-  if (!subject.startsWith('fix(rep_')) {
+  if (!subject.trim().startsWith('fix(rep_')) {
     throw new Error('Refusing to revert a non-agent commit.');
   }
   await runGit(['revert', '--no-edit', commitHash]);
   const { stdout: revertHash } = await runGit(['rev-parse', 'HEAD']);
-  return revertHash;
+  return revertHash.trim();
 }
