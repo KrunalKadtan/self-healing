@@ -69,7 +69,18 @@ export async function revertCommit(commitHash) {
   if (!subject.trim().startsWith('fix(rep_')) {
     throw new Error('Refusing to revert a non-agent commit.');
   }
-  await runGit(['revert', '--no-edit', commitHash]);
+  try {
+    await runGit(['revert', '--no-edit', commitHash]);
+  } catch (err) {
+    try {
+      await runGit(['revert', '--abort']);
+    } catch {
+      // Ignore if no revert is in progress
+    }
+    throw new Error(
+      'Cannot undo this fix automatically because a newer commit modified the same lines.'
+    );
+  }
   const { stdout: revertHash } = await runGit(['rev-parse', 'HEAD']);
   return revertHash.trim();
 }
