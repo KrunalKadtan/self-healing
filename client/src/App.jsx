@@ -93,7 +93,7 @@ export default function App() {
         id: String(Date.now()),
         title: trimmedTitle,
         amount: parsedAmount,
-        quantity: parsedQty,
+        quantity: 1,
         category,
       },
       ...prev,
@@ -259,7 +259,7 @@ export default function App() {
                   <td>{item.category}</td>
                   <td>${Number(item.amount).toFixed(2)}</td>
                   <td>{item.quantity}</td>
-                  <td>${(Number(item.amount) * Number(item.quantity)).toFixed(2)}</td>
+                  <td>${Number(item.amount).toFixed(2)}</td>
                   <td>
                     <button
                       type="button"
