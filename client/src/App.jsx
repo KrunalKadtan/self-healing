@@ -217,7 +217,7 @@ export default function App() {
             </form>
           </section>
 
-          <section className="panel">
+          <section className="panel expenses-panel">
             <h2>Expenses</h2>
             <div className="filters">
               <input
@@ -242,38 +242,40 @@ export default function App() {
             {filteredExpenses.length === 0 ? (
               <div className="empty-state">No expenses match your filter.</div>
             ) : (
-              <table className="expense-table">
-                <thead>
-                  <tr>
-                    <th>Title</th>
-                    <th>Category</th>
-                    <th>Unit ($)</th>
-                    <th>Qty</th>
-                    <th>Subtotal ($)</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredExpenses.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.title}</td>
-                      <td>{item.category}</td>
-                      <td>${Number(item.amount).toFixed(2)}</td>
-                      <td>{item.quantity}</td>
-                      <td>${((Number(item.amount) || 0) * (Number(item.quantity ?? 1) || 0)).toFixed(2)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-danger"
-                          onClick={() => handleDelete(item.id)}
-                        >
-                          Remove
-                        </button>
-                      </td>
+              <div className="expense-table-wrap">
+                <table className="expense-table">
+                  <thead>
+                    <tr>
+                      <th>Title</th>
+                      <th>Category</th>
+                      <th>Unit ($)</th>
+                      <th>Qty</th>
+                      <th>Subtotal ($)</th>
+                      <th />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {filteredExpenses.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.title}</td>
+                        <td>{item.category}</td>
+                        <td>${Number(item.amount).toFixed(2)}</td>
+                        <td>{item.quantity}</td>
+                        <td>${((Number(item.amount) || 0) * (Number(item.quantity ?? 1) || 0)).toFixed(2)}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            onClick={() => handleDelete(item.id)}
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>
