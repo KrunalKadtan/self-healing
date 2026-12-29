@@ -26,8 +26,11 @@ const BANNED_DIFF_PATTERNS = [
 const MAX_CHANGED_FILES = 4;
 const MAX_CHANGED_LINES = 150;
 
-export async function verifyChanges(agentResult) {
-  const changed = await getChangedFiles();
+export async function verifyChanges(agentResult, preExistingOutsidePaths = new Set()) {
+  const allChanged = await getChangedFiles();
+  const changed = allChanged.filter(
+    (item) => item.path.startsWith('client/') || !preExistingOutsidePaths.has(item.path)
+  );
 
   if (changed.length === 0) {
     return {

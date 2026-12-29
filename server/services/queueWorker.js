@@ -5,7 +5,7 @@ import {
 } from './reportStore.js';
 import { runHealingAgent } from './agentRunner.js';
 import { verifyChanges } from './verifier.js';
-import { commitFix, rollbackClient } from './gitService.js';
+import { commitFix, getChangedFiles, rollbackClient } from './gitService.js';
 
 let isProcessing = false;
 
@@ -21,6 +21,12 @@ async function processNext() {
       const report = await getReport(nextId);
       if (!report) continue;
 
+      const preExistingOutsidePaths = new Set(
+        (await getChangedFiles())
+          .map((c) => c.path)
+          .filter((p) => !p.startsWith('client/'))
+      );
+
       await updateReport(nextId, {
         status: 'working',
         explanation: 'Agent is inspecting the screenshot and client code...',
@@ -28,12 +34,26 @@ async function processNext() {
 
       const agentResult = await runHealingAgent(report);
 
+      if (!agentResult.ok) {
+        try {
+          await rollbackClient();
+        } catch {
+          // Best-effort rollback
+        }
+
+        await updateReport(nextId, {
+          status: 'not_fixed',
+          explanation: agentResult.explanation || 'Agent failed before verification.',
+        });
+        continue;
+      }
+
       await updateReport(nextId, {
         status: 'verifying',
         explanation: 'Verifying patch, security rules, build, and tests...',
       });
 
-      const verification = await verifyChanges(agentResult);
+      const verification = await verifyChanges(agentResult, preExistingOutsidePaths);
 
       if (!verification.ok) {
         try {

@@ -33,6 +33,14 @@ function buildPrompt(report) {
 function parseAgentResponse(stdout) {
   try {
     const outer = JSON.parse(stdout);
+    if (outer.status === 'ERROR' || outer.error) {
+      return {
+        status: 'not_fixed',
+        explanation: outer.error || 'Agent returned an error.',
+        usage: outer.usage || null,
+        durationSeconds: outer.duration_seconds || null,
+      };
+    }
     if (Array.isArray(outer.denied_actions) && outer.denied_actions.length > 0 && !outer.response) {
       const names = outer.denied_actions.map((d) => d.display_name || d.action).join(', ');
       return {
