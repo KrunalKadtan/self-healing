@@ -227,7 +227,7 @@ body {
   flex: 1;
 }
 
-.main-left > .panel:not(.expenses-panel) {
+.main-left>.panel:not(.expenses-panel) {
   flex-shrink: 0;
 }
 
