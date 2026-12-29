@@ -11,6 +11,7 @@ export const DATA_DIR = path.join(SERVER_ROOT, 'data');
 export const REPORTS_DIR = path.join(DATA_DIR, 'reports');
 export const SCREENSHOTS_DIR = path.join(DATA_DIR, 'screenshots');
 const QUEUE_FILE = path.join(DATA_DIR, 'queue.json');
+const USAGE_FILE = path.join(DATA_DIR, 'usage.json');
 
 async function ensureDirs() {
   await fs.mkdir(REPORTS_DIR, { recursive: true });
@@ -127,4 +128,43 @@ export async function getLastRevertableReport() {
   return reports.find(
     (r) => r.status === 'fixed' && r.commitHash && !r.reverted
   ) || null;
+}
+
+export async function getQueueLength() {
+  const queue = await readQueue();
+  return queue.length;
+}
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export async function getDailyUsage() {
+  const today = getTodayKey();
+  try {
+    const raw = await fs.readFile(USAGE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed?.date === today) {
+      return {
+        date: today,
+        runs: Number(parsed.runs) || 0,
+        totalTokens: Number(parsed.totalTokens) || 0,
+      };
+    }
+  } catch {
+    // Missing or unreadable usage file starts fresh for today
+  }
+  return { date: today, runs: 0, totalTokens: 0 };
+}
+
+export async function recordDailyUsage(usage) {
+  await ensureDirs();
+  const current = await getDailyUsage();
+  const updated = {
+    date: current.date,
+    runs: current.runs + 1,
+    totalTokens: current.totalTokens + (Number(usage?.total_tokens) || 0),
+  };
+  await atomicWriteJson(USAGE_FILE, updated);
+  return updated;
 }

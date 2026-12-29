@@ -1,6 +1,7 @@
 import {
   dequeueReportId,
   getReport,
+  recordDailyUsage,
   updateReport,
 } from './reportStore.js';
 import { runHealingAgent } from './agentRunner.js';
@@ -33,6 +34,12 @@ async function processNext() {
       });
 
       const agentResult = await runHealingAgent(report);
+
+      try {
+        await recordDailyUsage(agentResult.usage);
+      } catch {
+        // Non-fatal usage logging error
+      }
 
       if (!agentResult.ok) {
         try {
