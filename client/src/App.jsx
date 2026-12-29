@@ -21,7 +21,8 @@ function loadSavedState() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (
-      parsed?.budget &&
+      typeof parsed?.budget === 'number' &&
+      Number.isFinite(parsed.budget) &&
       Array.isArray(parsed?.expenses)
     ) {
       return parsed;
