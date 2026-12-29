@@ -1,0 +1,56 @@
+# Self-Healing Expense & Budget Calculator
+
+A single-page React Expense & Budget Calculator with a built-in self-healing loop. Users can capture an annotated screenshot of a UI or calculation bug, send it to an Express backend queue, watch live status (`Waiting → Working → Verifying → Fixed / Not Fixed`), and automatically reload the fixed page—with Git commit history and one-click Undo.
+
+## Architecture
+
+- **`client/`** — React 18 + Vite 5 SPA:
+  - Expense & Budget Calculator (`src/App.jsx`, `src/App.css`, `src/utils/budget.js`) with `localStorage` persistence.
+  - Bug Reporter (`src/utils/screenshot.js`, `src/components/BugReportModal.jsx`) using `html2canvas` + an HTML5 drawing canvas.
+  - Live Status Bar (`src/components/ReportStatusBar.jsx`) polling `GET /api/reports` every 2s, deferring auto-reload while the modal is open, and offering **Undo Last Fix**.
+- **`server/`** — Node + Express backend:
+  - File-backed persistent FIFO queue & report store (`server/data/reports/`, `server/data/screenshots/`, `server/data/queue.json`, `server/data/logs/`).
+  - Headless Antigravity CLI runner (`server/services/agentRunner.js`).
+  - Verification gate (`server/services/verifier.js`): enforces `client/src/` path scoping, protected-file blocks, diff size budget, unsafe-pattern scan, `npm run build`, and `node --test`.
+  - Git integration (`server/services/gitService.js`): commits each verified fix and uses `git revert --no-edit` for Undo.
+
+## Prerequisites
+
+- **Node.js** 18+ (tested with `node --test` built-in test runner)
+- **Git** initialized in the repo root (already configured)
+- **Antigravity CLI (`agy`)** installed and authenticated locally (`agy --help` / `agy` login)
+
+## How to Run Locally
+
+1. Install dependencies (if not already installed):
+   ```bash
+   npm --prefix client install
+   npm --prefix server install
+   ```
+2. Start the backend server (Terminal 1):
+   ```bash
+   npm run dev:server
+   ```
+   Listens on `http://localhost:3001`.
+3. Start the frontend dev server (Terminal 2):
+   ```bash
+   npm run dev:client
+   ```
+   Open `http://localhost:5173` (Vite proxies `/api/*` to `http://localhost:3001`).
+4. Run client unit tests and production build:
+   ```bash
+   node --test client/src/utils/budget.test.js
+   npm run build:client
+   ```
+
+## Agent, Model, Timing & Cost
+
+- **Agent:** Google Antigravity CLI (`agy`) invoked headlessly from Node (`agy -p ... --mode accept-edits --no-server --sandbox --disable-slash-commands --print-timeout 90s --output-format json --add-dir ...`).
+- **Model:** Gemini 4 Hydrogen (Medium) via the authenticated Antigravity account.
+- **Time per fix:** Observed runs took **~12–26 seconds** for typical visual and logic fixes (capped at a **90s** CLI timeout / **105s** Node process timeout).
+- **Cost & Token Usage:** `agy` runs against your authenticated Antigravity plan quota rather than a per-call API key, so there is **\$0 direct API billing** per fix. Observed token usage from `server/data/logs/` ranged from **~27k to ~64k total tokens** per run (including screenshot + source context + thinking tokens).
+
+## Related Docs
+
+- [Decisions, Known Problems & Unfinished Items](docs/decisions.md)
+- [AI Log](docs/ai-log.md)
