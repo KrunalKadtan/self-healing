@@ -3,8 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { CLIENT_ROOT, DATA_DIR, SCREENSHOTS_DIR } from './reportStore.js';
 
-const AGENT_TIMEOUT_MS = 105_000;
 const LOGS_DIR = path.join(DATA_DIR, 'logs');
+const DEFAULT_TIMEOUT_SECONDS = 90;
+
+function getTimeoutSeconds() {
+  const parsed = Number(process.env.AGENT_TIMEOUT_SECONDS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_SECONDS;
+}
 
 function buildPrompt(report) {
   const screenshotRel = `../server/data/screenshots/${report.screenshotFile}`;
@@ -32,19 +37,48 @@ function buildPrompt(report) {
   ].join('\n');
 }
 
-function parseAgentResponse(stdout) {
+function parseInnerJson(rawText, extra = {}) {
+  const jsonMatch = String(rawText || '').match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const inner = JSON.parse(jsonMatch[0]);
+      return {
+        status: inner.status || 'not_fixed',
+        explanation: inner.explanation || 'Agent completed.',
+        ...extra,
+      };
+    } catch {
+      // Fall through to plain text fallback
+    }
+  }
+  return {
+    status: 'not_fixed',
+    explanation:
+      String(rawText || '').trim().slice(0, 240) ||
+      'Agent returned no structured summary.',
+    ...extra,
+  };
+}
+
+function parseStandardJsonOutput(stdout) {
   try {
     const outer = JSON.parse(stdout);
-    if (outer.status === 'ERROR' || outer.error) {
+    if (outer.status === 'ERROR' || outer.error || outer.is_error) {
       return {
         status: 'not_fixed',
-        explanation: outer.error || 'Agent returned an error.',
+        explanation: outer.error || outer.result || 'Agent returned an error.',
         usage: outer.usage || null,
         durationSeconds: outer.duration_seconds || null,
       };
     }
-    if (Array.isArray(outer.denied_actions) && outer.denied_actions.length > 0 && !outer.response) {
-      const names = outer.denied_actions.map((d) => d.display_name || d.action).join(', ');
+    if (
+      Array.isArray(outer.denied_actions) &&
+      outer.denied_actions.length > 0 &&
+      !outer.response
+    ) {
+      const names = outer.denied_actions
+        .map((d) => d.display_name || d.action)
+        .join(', ');
       return {
         status: 'not_fixed',
         explanation: `Agent was blocked from running tool: ${names}`,
@@ -52,31 +86,23 @@ function parseAgentResponse(stdout) {
         durationSeconds: outer.duration_seconds || null,
       };
     }
-    const rawText = typeof outer.response === 'string' ? outer.response : stdout;
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const inner = JSON.parse(jsonMatch[0]);
-      return {
-        status: inner.status || 'not_fixed',
-        explanation: inner.explanation || 'Agent completed.',
-        usage: outer.usage || null,
-        durationSeconds: outer.duration_seconds || null,
-      };
-    }
-    return {
-      status: 'not_fixed',
-      explanation: rawText.slice(0, 240) || 'Agent returned no structured summary.',
+    const rawText =
+      typeof outer.response === 'string'
+        ? outer.response
+        : typeof outer.result === 'string'
+          ? outer.result
+          : stdout;
+    return parseInnerJson(rawText, {
       usage: outer.usage || null,
       durationSeconds: outer.duration_seconds || null,
-    };
+    });
   } catch {
     return null;
   }
 }
 
-export function runHealingAgent(report) {
-  return new Promise((resolve) => {
-    const prompt = buildPrompt(report);
+const PROVIDERS = {
+  agy: ({ prompt, model, timeoutSeconds }) => {
     const args = [
       '-p',
       prompt,
@@ -86,14 +112,100 @@ export function runHealingAgent(report) {
       '--sandbox',
       '--disable-slash-commands',
       '--print-timeout',
-      '90s',
+      `${timeoutSeconds}s`,
       '--output-format',
       'json',
       '--add-dir',
       SCREENSHOTS_DIR,
     ];
+    if (model) args.push('--model', model);
+    return {
+      cmd: 'agy',
+      args,
+      parseResponse: parseStandardJsonOutput,
+    };
+  },
 
-    const child = spawn('agy', args, {
+  claude: ({ prompt, model }) => {
+    const args = [
+      '-p',
+      prompt,
+      '--permission-mode',
+      'acceptEdits',
+      '--output-format',
+      'json',
+      '--add-dir',
+      SCREENSHOTS_DIR,
+    ];
+    if (model) args.push('--model', model);
+    return {
+      cmd: 'claude',
+      args,
+      parseResponse: parseStandardJsonOutput,
+    };
+  },
+
+  custom: ({ prompt, model, timeoutSeconds }) => {
+    const cmd = (process.env.AGENT_CUSTOM_CMD || '').trim();
+    if (!cmd) {
+      return { error: 'AGENT_PROVIDER=custom requires AGENT_CUSTOM_CMD to be set.' };
+    }
+    let templateArgs = ['-p', '{prompt}'];
+    if (process.env.AGENT_CUSTOM_ARGS) {
+      try {
+        const parsed = JSON.parse(process.env.AGENT_CUSTOM_ARGS);
+        if (!Array.isArray(parsed)) {
+          return { error: 'AGENT_CUSTOM_ARGS must be a JSON array of strings.' };
+        }
+        templateArgs = parsed.map(String);
+      } catch {
+        return { error: 'AGENT_CUSTOM_ARGS is not valid JSON.' };
+      }
+    }
+    const args = templateArgs.map((arg) =>
+      arg
+        .replaceAll('{prompt}', prompt)
+        .replaceAll('{screenshotsDir}', SCREENSHOTS_DIR)
+        .replaceAll('{model}', model || '')
+        .replaceAll('{timeoutSeconds}', String(timeoutSeconds))
+    );
+    return {
+      cmd,
+      args,
+      parseResponse: (stdout) => parseStandardJsonOutput(stdout) || parseInnerJson(stdout),
+    };
+  },
+};
+
+export function runHealingAgent(report) {
+  return new Promise((resolve) => {
+    const providerName = (process.env.AGENT_PROVIDER || 'agy').trim().toLowerCase();
+    const model = (process.env.AGENT_MODEL || '').trim();
+    const timeoutSeconds = getTimeoutSeconds();
+    const nodeTimeoutMs = (timeoutSeconds + 15) * 1000;
+
+    const builder = PROVIDERS[providerName];
+    if (!builder) {
+      resolve({
+        ok: false,
+        status: 'not_fixed',
+        explanation: `Unknown AGENT_PROVIDER "${providerName}". Supported: ${Object.keys(PROVIDERS).join(', ')}.`,
+      });
+      return;
+    }
+
+    const prompt = buildPrompt(report);
+    const config = builder({ prompt, model, timeoutSeconds });
+    if (config.error) {
+      resolve({
+        ok: false,
+        status: 'not_fixed',
+        explanation: config.error,
+      });
+      return;
+    }
+
+    const child = spawn(config.cmd, config.args, {
       cwd: CLIENT_ROOT,
       windowsHide: true,
     });
@@ -105,7 +217,7 @@ export function runHealingAgent(report) {
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGTERM');
-    }, AGENT_TIMEOUT_MS);
+    }, nodeTimeoutMs);
 
     child.stdout.on('data', (chunk) => {
       stdout += chunk.toString();
@@ -117,10 +229,14 @@ export function runHealingAgent(report) {
 
     child.on('error', (err) => {
       clearTimeout(timer);
+      const message =
+        err.code === 'ENOENT'
+          ? `Agent CLI "${config.cmd}" is not installed or not on PATH.`
+          : `Failed to start "${config.cmd}": ${err.message}`;
       resolve({
         ok: false,
         status: 'not_fixed',
-        explanation: `Failed to start agy CLI: ${err.message}`,
+        explanation: message,
       });
     });
 
@@ -131,24 +247,26 @@ export function runHealingAgent(report) {
         await fs.mkdir(LOGS_DIR, { recursive: true });
         await fs.writeFile(
           path.join(LOGS_DIR, `${report.id}.log`),
-          `exitCode: ${code}\ntimedOut: ${timedOut}\n\n--- STDOUT ---\n${stdout}\n\n--- STDERR ---\n${stderr}\n`,
+          `provider: ${providerName}\ncmd: ${config.cmd}\nexitCode: ${code}\ntimedOut: ${timedOut}\n\n--- STDOUT ---\n${stdout}\n\n--- STDERR ---\n${stderr}\n`,
           'utf8'
         );
       } catch {
         // Ignore log write errors
       }
-      console.log(`[agentRunner] ${report.id} exited code=${code} timedOut=${timedOut} stdoutLen=${stdout.length} stderrLen=${stderr.length}`);
+      console.log(
+        `[agentRunner] ${report.id} provider=${providerName} exited code=${code} timedOut=${timedOut} stdoutLen=${stdout.length} stderrLen=${stderr.length}`
+      );
 
       if (timedOut) {
         resolve({
           ok: false,
           status: 'not_fixed',
-          explanation: 'Agent timed out after 90s.',
+          explanation: `Agent timed out after ${timeoutSeconds}s.`,
         });
         return;
       }
 
-      const parsed = parseAgentResponse(stdout);
+      const parsed = config.parseResponse(stdout);
       if (code !== 0 || !parsed) {
         resolve({
           ok: false,
