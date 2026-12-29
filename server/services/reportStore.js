@@ -42,6 +42,10 @@ async function writeQueue(queue) {
 export async function initStore() {
   await ensureDirs();
   const reports = await listReports();
+  const queue = await readQueue();
+  const queuedSet = new Set(queue);
+  let queueChanged = false;
+
   for (const report of reports) {
     if (report.status === 'working' || report.status === 'verifying') {
       await updateReport(report.id, {
@@ -49,6 +53,21 @@ export async function initStore() {
         explanation: 'Server restarted before this report finished.',
       });
     }
+  }
+
+  // Re-enqueue any orphaned 'waiting' reports (oldest first) missing from queue.json
+  const waitingOldestFirst = [...reports]
+    .reverse()
+    .filter((r) => r.status === 'waiting' && !queuedSet.has(r.id));
+
+  for (const report of waitingOldestFirst) {
+    queue.push(report.id);
+    queuedSet.add(report.id);
+    queueChanged = true;
+  }
+
+  if (queueChanged) {
+    await writeQueue(queue);
   }
 }
 
