@@ -16,7 +16,8 @@ export const SAMPLE_EXPENSES = [
 export function calculateTotal(expenses) {
   return expenses.reduce((sum, item) => {
     const amount = Number(item.amount) || 0;
-    return sum + amount;
+    const quantity = Number(item.quantity ?? 1) || 0;
+    return sum + amount * quantity;
   }, 0);
 }
 
