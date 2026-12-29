@@ -13,6 +13,7 @@ const PROTECTED_PATHS = new Set([
   'client/src/components/BugReportModal.jsx',
   'client/src/components/ReportStatusBar.jsx',
   'client/src/utils/screenshot.js',
+  'client/src/utils/budget.test.js',
 ]);
 
 const BANNED_DIFF_PATTERNS = [

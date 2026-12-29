@@ -28,9 +28,24 @@
    - **Why:** Preserves full Git history (including all agent commits) as required, and avoids leaving `REVERT_HEAD` stuck on conflicts.
 
 6. **Protected Files + `client/src/` Scoping + Pre-existing Dirty File Snapshot**
-   - **Chosen:** Reject any *new* agent edit outside `client/src/` or to protected files (`package.json`, `BugReportModal.jsx`, `ReportStatusBar.jsx`, `screenshot.js`), while ignoring pre-existing dirty files outside `client/` (like `docs/ai-log.md`).
-   - **Rejected:** Letting `agy` edit anywhere in the repo or resetting the whole repo root (`git clean -fd .`).
-   - **Why:** Prevents the agent from breaking the bug reporter or server, and prevents `git clean` from wiping `server/` or `docs/`.
+   - **Chosen:** Reject any *new* agent edit outside `client/src/` or to protected files (`package.json`, `BugReportModal.jsx`, `ReportStatusBar.jsx`, `screenshot.js`, `budget.test.js`), short-circuit `queueWorker.js` on `status !== 'fixed'`, and ignore pre-existing dirty files outside `client/` (like `docs/ai-log.md`).
+   - **Rejected:** Letting `agy` edit anywhere in the repo, edit unit tests, or reset the whole repo root (`git clean -fd .`).
+   - **Why:** Prevents the agent from breaking the bug reporter, server, or unit tests, and prevents `git clean` from wiping `server/` or `docs/`.
+
+7. **Two-Column Sticky Layout & Idle-Stop Polling**
+   - **Chosen:** Sticky right-hand `ReportStatusBar` with internal scroll (`overflow-y: auto`) and polling that stops automatically once no report is `waiting`/`working`/`verifying`.
+   - **Rejected:** Full-width bottom log list with a permanent `2s` interval.
+   - **Why:** Keeps `html2canvas` screenshots compact/readable as the log grows and avoids unnecessary idle requests.
+
+8. **Env-Driven Provider Adapter (`dotenv`) & Quota Guardrails**
+   - **Chosen:** `AGENT_PROVIDER` (`agy` / `claude` / `custom`), `AGENT_MODEL`, and `AGENT_TIMEOUT_SECONDS` loaded via `dotenv`, paired with rate/queue/daily caps (`5` per 30 min, max queue `5`, `12` runs/day, `500k` tokens/day) and a bug-only prompt rule.
+   - **Rejected:** Hardcoding `agy`, exact-duplicate note blocking, or keyword blacklists.
+   - **Why:** Lets users swap CLIs/models via `.env` without editing code, and bounds quota without false-positiving short or paraphrased genuine bug reports.
+
+9. **No `node --watch` on `server/` + Startup `waiting` Recovery**
+   - **Chosen:** Run `node index.js` without `--watch` and re-enqueue any orphaned `status: "waiting"` reports missing from `queue.json` in `initStore()`.
+   - **Rejected:** `node --watch index.js`.
+   - **Why:** `node --watch` restarted the server whenever `server/data/` was written, aborting active jobs; startup recovery prevents crashes from stranding queued reports.
 
 ---
 

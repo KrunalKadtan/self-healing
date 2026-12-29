@@ -4,15 +4,16 @@ A single-page React Expense & Budget Calculator with a built-in self-healing loo
 
 ## Architecture
 
-- **`client/`** — React 18 + Vite 5 SPA:
-  - Expense & Budget Calculator (`src/App.jsx`, `src/App.css`, `src/utils/budget.js`) with `localStorage` persistence.
+- **`client/`** — React 18 + Vite 5 SPA (2-column layout):
+  - Left column: Expense & Budget Calculator (`src/App.jsx`, `src/App.css`, `src/utils/budget.js`) with `localStorage` persistence.
   - Bug Reporter (`src/utils/screenshot.js`, `src/components/BugReportModal.jsx`) using `html2canvas` + an HTML5 drawing canvas.
-  - Live Status Bar (`src/components/ReportStatusBar.jsx`) polling `GET /api/reports` every 2s, deferring auto-reload while the modal is open, and offering **Undo Last Fix**.
-- **`server/`** — Node + Express backend:
-  - File-backed persistent FIFO queue & report store (`server/data/reports/`, `server/data/screenshots/`, `server/data/queue.json`, `server/data/logs/`).
-  - Headless Antigravity CLI runner (`server/services/agentRunner.js`).
-  - Verification gate (`server/services/verifier.js`): enforces `client/src/` path scoping, protected-file blocks, diff size budget, unsafe-pattern scan, `npm run build`, and `node --test`.
-  - Git integration (`server/services/gitService.js`): commits each verified fix and uses `git revert --no-edit` for Undo.
+  - Right column: Sticky Self-Healing Agent Log (`src/components/ReportStatusBar.jsx`) with internal scroll, idle-stop polling (polls `GET /api/reports` every 2s only while a report is `waiting`/`working`/`verifying`), deferred reload while the modal is open, and **Undo Last Fix**.
+- **`server/`** — Node + Express backend (`dotenv` loads root `.env` on startup):
+  - File-backed persistent FIFO queue & report store (`server/data/reports/`, `server/data/screenshots/`, `server/data/queue.json`, `server/data/usage.json`, `server/data/logs/`), with startup recovery for orphaned `waiting` reports.
+  - Env-configurable headless agent runner (`server/services/agentRunner.js`) supporting `agy`, `claude`, and `custom` CLIs.
+  - Rate-limit & quota guardrails (`server/routes/reports.js`): max `5` reports per 30 minutes, max queue depth `5`, max `12` runs/day, and max `500,000` tokens/day.
+  - Verification gate (`server/services/verifier.js`): enforces `client/src/` path scoping, protected-file blocks (including `budget.test.js` and reporter UI), diff size budget, unsafe-pattern scan, `npm run build`, and `node --test`.
+  - Git integration (`server/services/gitService.js`): commits each verified fix and uses `git revert --no-edit` (with `--abort` on conflict) for Undo.
 
 ## Prerequisites
 

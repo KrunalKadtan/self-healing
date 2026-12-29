@@ -41,7 +41,7 @@ async function processNext() {
         // Non-fatal usage logging error
       }
 
-      if (!agentResult.ok) {
+      if (!agentResult.ok || agentResult.status !== 'fixed') {
         try {
           await rollbackClient();
         } catch {
@@ -50,7 +50,7 @@ async function processNext() {
 
         await updateReport(nextId, {
           status: 'not_fixed',
-          explanation: agentResult.explanation || 'Agent failed before verification.',
+          explanation: agentResult.explanation || 'Agent did not produce a fix.',
         });
         continue;
       }
