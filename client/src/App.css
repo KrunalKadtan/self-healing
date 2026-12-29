@@ -250,6 +250,8 @@ body {
 
 .status-badge {
   display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
   font-size: 0.75rem;
