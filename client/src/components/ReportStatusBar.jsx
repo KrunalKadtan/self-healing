@@ -11,16 +11,52 @@ const STATUS_LABELS = {
   not_fixed: 'Not Fixed',
 };
 
-export default function ReportStatusBar({ refreshToken }) {
+export default function ReportStatusBar({ refreshToken, isModalOpen }) {
   const [reports, setReports] = useState([]);
   const [undoing, setUndoing] = useState(false);
   const [actionError, setActionError] = useState('');
 
   const initializedRef = useRef(false);
   const prevStatusesRef = useRef(new Map());
+  const pendingReloadIdRef = useRef(null);
+  const isModalOpenRef = useRef(isModalOpen);
+  const pollTimerRef = useRef(null);
+
+  useEffect(() => {
+    isModalOpenRef.current = isModalOpen;
+    if (!isModalOpen && pendingReloadIdRef.current) {
+      const fixId = pendingReloadIdRef.current;
+      pendingReloadIdRef.current = null;
+      triggerReloadOnce(fixId);
+    }
+  }, [isModalOpen]);
+
+  function triggerReloadOnce(fixId) {
+    let lastReloaded = null;
+    try {
+      lastReloaded = sessionStorage.getItem(RELOAD_STORAGE_KEY);
+    } catch {
+      // Ignore sessionStorage access errors
+    }
+    if (lastReloaded !== fixId) {
+      try {
+        sessionStorage.setItem(RELOAD_STORAGE_KEY, fixId);
+      } catch {
+        // Ignore sessionStorage access errors
+      }
+      window.location.reload();
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
+
+    function stopPolling() {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    }
 
     async function fetchReports() {
       try {
@@ -29,6 +65,13 @@ export default function ReportStatusBar({ refreshToken }) {
         const data = await res.json();
         const list = Array.isArray(data.reports) ? data.reports : [];
         if (cancelled) return;
+
+        const hasActive = list.some((r) => ACTIVE_STATUSES.has(r.status));
+        if (!hasActive) {
+          stopPolling();
+        } else if (!pollTimerRef.current) {
+          pollTimerRef.current = setInterval(fetchReports, 2000);
+        }
 
         if (!initializedRef.current) {
           initializedRef.current = true;
@@ -56,19 +99,10 @@ export default function ReportStatusBar({ refreshToken }) {
         setReports(list);
 
         if (newlyFixedId) {
-          let lastReloaded = null;
-          try {
-            lastReloaded = sessionStorage.getItem(RELOAD_STORAGE_KEY);
-          } catch {
-            // Ignore sessionStorage access errors
-          }
-          if (lastReloaded !== newlyFixedId) {
-            try {
-              sessionStorage.setItem(RELOAD_STORAGE_KEY, newlyFixedId);
-            } catch {
-              // Ignore sessionStorage access errors
-            }
-            window.location.reload();
+          if (isModalOpenRef.current) {
+            pendingReloadIdRef.current = newlyFixedId;
+          } else {
+            triggerReloadOnce(newlyFixedId);
           }
         }
       } catch {
@@ -77,10 +111,9 @@ export default function ReportStatusBar({ refreshToken }) {
     }
 
     fetchReports();
-    const timer = setInterval(fetchReports, 2000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stopPolling();
     };
   }, [refreshToken]);
 
@@ -105,7 +138,16 @@ export default function ReportStatusBar({ refreshToken }) {
   }
 
   if (reports.length === 0) {
-    return null;
+    return (
+      <section className="panel status-panel" aria-label="Self-healing report status">
+        <div className="status-header">
+          <h2>Self-Healing Agent Log</h2>
+        </div>
+        <div className="empty-state">
+          No bug reports yet. Click &ldquo;Report a bug&rdquo; to test the loop.
+        </div>
+      </section>
+    );
   }
 
   return (

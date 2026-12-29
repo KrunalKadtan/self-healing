@@ -157,125 +157,134 @@ export default function App() {
         </div>
       </header>
 
-      <ReportStatusBar refreshToken={reportRefreshToken} />
+      <div className="main-layout">
+        <div className="main-left">
+          <section className="summary-grid" aria-label="Budget summary">
+            <div className="card">
+              <div className="card-label">Total Spend</div>
+              <div className="card-value">${totalSpend.toFixed(2)}</div>
+            </div>
+            <div className="card">
+              <div className="card-label">Remaining Budget</div>
+              <div className={`card-value ${remainingBudget < 0 ? 'over-budget' : ''}`}>
+                ${remainingBudget.toFixed(2)}
+              </div>
+            </div>
+            <div className="card">
+              <div className="card-label">Item Count</div>
+              <div className="card-value">{itemCount}</div>
+            </div>
+          </section>
 
-      <section className="summary-grid" aria-label="Budget summary">
-        <div className="card">
-          <div className="card-label">Total Spend</div>
-          <div className="card-value">${totalSpend.toFixed(2)}</div>
-        </div>
-        <div className="card">
-          <div className="card-label">Remaining Budget</div>
-          <div className={`card-value ${remainingBudget < 0 ? 'over-budget' : ''}`}>
-            ${remainingBudget.toFixed(2)}
-          </div>
-        </div>
-        <div className="card">
-          <div className="card-label">Item Count</div>
-          <div className="card-value">{itemCount}</div>
-        </div>
-      </section>
+          <section className="panel">
+            <h2>Add Expense</h2>
+            <form className="expense-form" onSubmit={handleAddExpense}>
+              <input
+                type="text"
+                placeholder="Title (e.g. Lunch)"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                placeholder="Amount ($)"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+              <input
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Qty"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                required
+              />
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="btn">
+                Add
+              </button>
+            </form>
+          </section>
 
-      <section className="panel">
-        <h2>Add Expense</h2>
-        <form className="expense-form" onSubmit={handleAddExpense}>
-          <input
-            type="text"
-            placeholder="Title (e.g. Lunch)"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          <input
-            type="number"
-            min="0.01"
-            step="0.01"
-            placeholder="Amount ($)"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-          />
-          <input
-            type="number"
-            min="1"
-            step="1"
-            placeholder="Qty"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            required
-          />
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="btn">
-            Add
-          </button>
-        </form>
-      </section>
+          <section className="panel">
+            <h2>Expenses</h2>
+            <div className="filters">
+              <input
+                type="search"
+                placeholder="Search expenses..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+              >
+                <option value="All">All Categories</option>
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-      <section className="panel">
-        <h2>Expenses</h2>
-        <div className="filters">
-          <input
-            type="search"
-            placeholder="Search expenses..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-          >
-            <option value="All">All Categories</option>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+            {filteredExpenses.length === 0 ? (
+              <div className="empty-state">No expenses match your filter.</div>
+            ) : (
+              <table className="expense-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Unit ($)</th>
+                    <th>Qty</th>
+                    <th>Subtotal ($)</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredExpenses.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.title}</td>
+                      <td>{item.category}</td>
+                      <td>${Number(item.amount).toFixed(2)}</td>
+                      <td>{item.quantity}</td>
+                      <td>${((Number(item.amount) || 0) * (Number(item.quantity ?? 1) || 0)).toFixed(2)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-danger"
+                          onClick={() => handleDelete(item.id)}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         </div>
 
-        {filteredExpenses.length === 0 ? (
-          <div className="empty-state">No expenses match your filter.</div>
-        ) : (
-          <table className="expense-table">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Unit ($)</th>
-                <th>Qty</th>
-                <th>Subtotal ($)</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filteredExpenses.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.title}</td>
-                  <td>{item.category}</td>
-                  <td>${Number(item.amount).toFixed(2)}</td>
-                  <td>{item.quantity}</td>
-                  <td>${((Number(item.amount) || 0) * (Number(item.quantity ?? 1) || 0)).toFixed(2)}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn-danger"
-                      onClick={() => handleDelete(item.id)}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+        <aside className="main-right">
+          <ReportStatusBar
+            refreshToken={reportRefreshToken}
+            isModalOpen={Boolean(screenshotUrl)}
+          />
+        </aside>
+      </div>
 
       {screenshotUrl && (
         <BugReportModal
