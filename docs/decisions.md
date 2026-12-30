@@ -60,6 +60,7 @@
 
 ## Unfinished / Future Improvements
 
-- **Automated browser E2E verification:** Currently `verifier.js` checks path/security rules, `npm run build`, and `budget.test.js` unit tests; adding a headless Playwright check after UI fixes would catch visual regressions automatically.
+- **Git branch & pull-request workflow:** Instead of committing verified fixes directly to `main`, create a branch and pull request per fix with the bug note and agent explanation as an audit log, showing a **Pending Review** status until a developer merges it to production.
+- **Automated browser E2E verification:** Currently `verifier.js` checks path/security rules, `npm run build`, and `budget.test.js` unit tests; adding a headless Playwright check after UI fixes would catch CSS and DOM layout regressions automatically.
 - **Live streaming progress:** Switched from `--output-format stream-json` to `--output-format json` for simplicity; adding `stream-json` or SSE would show step-by-step tool activity during `Working`.
 - **Undo conflict UI resolution:** When `git revert` hits a merge conflict against a newer manual commit, the backend aborts cleanly and shows an error; a future version could offer a manual diff preview.

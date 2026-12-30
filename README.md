@@ -47,6 +47,7 @@ A single-page React Expense & Budget Calculator with a built-in self-healing loo
 ## Agent, Model, Timing & Cost
 
 - **Agent:** Google Antigravity CLI (`agy`) invoked headlessly from Node (`agy -p ... --mode accept-edits --no-server --sandbox --disable-slash-commands --print-timeout 90s --output-format json --add-dir ...`).
+- **Custom Provider / Overrides (Optional):** Copy [`.env.example`](.env.example) to `.env` (gitignored; loaded by `dotenv` on server startup) to override `AGENT_PROVIDER` (`agy`, `claude`, or `custom`), `AGENT_MODEL`, `AGENT_TIMEOUT_SECONDS`, `AGENT_CUSTOM_CMD`/`AGENT_CUSTOM_ARGS`, or rate/daily quota caps without editing code.
 - **Model:** Gemini 4 Hydrogen (Medium) via the authenticated Antigravity account.
 - **Time per fix:** Observed runs took **~12–26 seconds** for typical visual and logic fixes (capped at a **90s** CLI timeout / **105s** Node process timeout).
 - **Cost & Token Usage:** `agy` runs against your authenticated Antigravity plan quota rather than a per-call API key, so there is **\$0 direct API billing** per fix. Observed token usage from `server/data/logs/` ranged from **~27k to ~64k total tokens** per run (including screenshot + source context + thinking tokens).
