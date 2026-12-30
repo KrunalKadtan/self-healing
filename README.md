@@ -55,3 +55,4 @@ A single-page React Expense & Budget Calculator with a built-in self-healing loo
 
 - [Decisions, Known Problems & Unfinished Items](docs/decisions.md)
 - [AI Log](docs/ai-log.md)
+- [Demo Video Prompts & Narration Script](docs/video-prompts.md)
